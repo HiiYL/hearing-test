@@ -1,4 +1,6 @@
-function Controls({ isPlaying, onToggle }) {
+function Controls({ isPlaying, onToggle, isSweeping }) {
+    if (isSweeping) return null
+
     return (
         <div className="controls">
             <button
