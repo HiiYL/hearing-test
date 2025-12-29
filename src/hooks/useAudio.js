@@ -6,11 +6,31 @@ const MAX_FREQ = 20000
 export function useAudio(frequency) {
     const [isPlaying, setIsPlaying] = useState(false)
     const [analyser, setAnalyser] = useState(null)
+    const [volume, setVolume] = useState(() => {
+        const saved = localStorage.getItem('hearing-test-volume')
+        return saved ? parseFloat(saved) : 0.3
+    })
 
     const audioContextRef = useRef(null)
     const oscillatorRef = useRef(null)
     const gainNodeRef = useRef(null)
     const analyserRef = useRef(null)
+
+    // Save volume preference
+    useEffect(() => {
+        localStorage.setItem('hearing-test-volume', volume.toString())
+    }, [volume])
+
+    // Update volume when it changes while playing
+    useEffect(() => {
+        if (isPlaying && gainNodeRef.current && audioContextRef.current) {
+            gainNodeRef.current.gain.setTargetAtTime(
+                volume,
+                audioContextRef.current.currentTime,
+                0.05
+            )
+        }
+    }, [volume, isPlaying])
 
     // Update frequency when it changes while playing
     useEffect(() => {
@@ -52,7 +72,7 @@ export function useAudio(frequency) {
         gainNodeRef.current = audioContextRef.current.createGain()
         gainNodeRef.current.gain.setValueAtTime(0, audioContextRef.current.currentTime)
         gainNodeRef.current.gain.linearRampToValueAtTime(
-            0.3,
+            volume,
             audioContextRef.current.currentTime + 0.05
         )
 
@@ -64,7 +84,7 @@ export function useAudio(frequency) {
         // Start oscillator
         oscillatorRef.current.start()
         setIsPlaying(true)
-    }, [frequency, initAudioContext])
+    }, [frequency, volume, initAudioContext])
 
     const stopTone = useCallback(() => {
         if (oscillatorRef.current && gainNodeRef.current && audioContextRef.current) {
@@ -114,6 +134,8 @@ export function useAudio(frequency) {
         togglePlay,
         startTone,
         stopTone,
+        volume,
+        setVolume,
         MIN_FREQ,
         MAX_FREQ
     }

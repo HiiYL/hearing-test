@@ -1,17 +1,21 @@
+import { useState } from 'react'
+
 // Age-based hearing data (approximate upper frequency limits)
 const AGE_RANGES = [
-    { age: '<20', maxFreq: 20000, color: '#10b981', description: 'Excellent' },
-    { age: '20s', maxFreq: 17000, color: '#22d3ee', description: 'Great' },
-    { age: '30s', maxFreq: 16000, color: '#a855f7', description: 'Good' },
-    { age: '40s', maxFreq: 15000, color: '#f59e0b', description: 'Normal' },
-    { age: '50s', maxFreq: 12000, color: '#f97316', description: 'Expected' },
-    { age: '60+', maxFreq: 8000, color: '#ef4444', description: 'Typical' },
+    { age: '<20', maxFreq: 20000, color: '#10b981', description: 'Excellent', emoji: '🟢' },
+    { age: '20s', maxFreq: 17000, color: '#22d3ee', description: 'Great', emoji: '🔵' },
+    { age: '30s', maxFreq: 16000, color: '#a855f7', description: 'Good', emoji: '🟣' },
+    { age: '40s', maxFreq: 15000, color: '#f59e0b', description: 'Normal', emoji: '🟡' },
+    { age: '50s', maxFreq: 12000, color: '#f97316', description: 'Expected', emoji: '🟠' },
+    { age: '60+', maxFreq: 8000, color: '#ef4444', description: 'Typical', emoji: '🔴' },
 ]
 
 const MIN_FREQ = 20
 const MAX_FREQ = 20000
 
 function FrequencyTimeline({ currentFrequency, maxHeard }) {
+    const [copied, setCopied] = useState(false)
+
     // Calculate position on timeline (logarithmic scale)
     const freqToPercent = (freq) => {
         const logMin = Math.log10(MIN_FREQ)
@@ -38,6 +42,22 @@ function FrequencyTimeline({ currentFrequency, maxHeard }) {
             }
         }
         return AGE_RANGES[0]
+    }
+
+    const shareResult = async () => {
+        if (!maxHeard) return
+
+        const ageEstimate = getAgeEstimate(maxHeard)
+        const text = `🎧 My hearing test result: ${formatFreq(maxHeard)} Hz (${ageEstimate.description} - typical for age ${ageEstimate.age})`
+
+        try {
+            await navigator.clipboard.writeText(text)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+        } catch (err) {
+            // Fallback for older browsers
+            console.log('Copy failed:', err)
+        }
     }
 
     return (
@@ -130,6 +150,7 @@ function FrequencyTimeline({ currentFrequency, maxHeard }) {
                             <div className="result-title">Your Result</div>
                             <div className="result-value">{formatFreq(maxHeard)} Hz</div>
                             <div className="result-interpretation">
+                                <span className="result-emoji">{getAgeEstimate(maxHeard).emoji}</span>
                                 Typical for age <strong>{getAgeEstimate(maxHeard).age}</strong>
                                 <span
                                     className="result-badge"
@@ -139,6 +160,9 @@ function FrequencyTimeline({ currentFrequency, maxHeard }) {
                                 </span>
                             </div>
                         </div>
+                        <button className="btn-share" onClick={shareResult} title="Copy result to clipboard">
+                            {copied ? '✓ Copied!' : '📋 Share'}
+                        </button>
                     </div>
                 </div>
             )}

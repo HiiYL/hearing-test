@@ -6,18 +6,18 @@ import Presets from './components/Presets'
 import InfoCards from './components/InfoCards'
 import SweepControls from './components/SweepControls'
 import FrequencyTimeline from './components/FrequencyTimeline'
+import VolumeControl from './components/VolumeControl'
 import { useAudio } from './hooks/useAudio'
 
 const MIN_FREQ = 20
 const MAX_FREQ = 20000
 
 function App() {
-  const [frequency, setFrequency] = useState(440) // Start at A4 for manual mode
+  const [frequency, setFrequency] = useState(440)
   const [isSweeping, setIsSweeping] = useState(false)
-  const [sweepSpeed, setSweepSpeed] = useState(1) // 1 = normal, 0.5 = slow, 2 = fast
+  const [sweepSpeed, setSweepSpeed] = useState(1)
   const [maxHeard, setMaxHeard] = useState(null)
-  const [mode, setMode] = useState('sweep') // 'sweep' or 'manual'
-  const { isPlaying, analyser, togglePlay, startTone, stopTone } = useAudio(frequency)
+  const { isPlaying, analyser, togglePlay, startTone, stopTone, volume, setVolume } = useAudio(frequency)
 
   const sweepIntervalRef = useRef(null)
 
@@ -25,29 +25,39 @@ function App() {
     setFrequency(newFreq)
   }, [])
 
+  // Keyboard shortcut for marking heard
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.code === 'Space' && isSweeping && isPlaying) {
+        e.preventDefault()
+        setMaxHeard(frequency)
+        setIsSweeping(false)
+        stopTone()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isSweeping, isPlaying, frequency, stopTone])
+
   // Auto-sweep logic
   useEffect(() => {
     if (isSweeping && isPlaying) {
       sweepIntervalRef.current = setInterval(() => {
         setFrequency(prevFreq => {
-          // Logarithmic increase for perceptually even sweep
           const logMin = Math.log10(MIN_FREQ)
           const logMax = Math.log10(MAX_FREQ)
           const logCurrent = Math.log10(prevFreq)
-
-          // Increase by small logarithmic step (adjustable by speed)
           const step = 0.002 * sweepSpeed
           const newLogFreq = logCurrent + step
 
           if (newLogFreq >= logMax) {
-            // Reached max, stop sweep
             setIsSweeping(false)
             return MAX_FREQ
           }
 
           return Math.round(Math.pow(10, newLogFreq))
         })
-      }, 50) // 50ms interval = 20 updates per second
+      }, 50)
     } else {
       if (sweepIntervalRef.current) {
         clearInterval(sweepIntervalRef.current)
@@ -63,7 +73,7 @@ function App() {
   }, [isSweeping, isPlaying, sweepSpeed])
 
   const startSweep = useCallback(() => {
-    setFrequency(MIN_FREQ) // Reset to start
+    setFrequency(MIN_FREQ)
     setMaxHeard(null)
     setIsSweeping(true)
     if (!isPlaying) {
@@ -78,7 +88,9 @@ function App() {
 
   const markHeard = useCallback(() => {
     setMaxHeard(frequency)
-  }, [frequency])
+    setIsSweeping(false)
+    stopTone()
+  }, [frequency, stopTone])
 
   const resetTest = useCallback(() => {
     setIsSweeping(false)
@@ -87,13 +99,20 @@ function App() {
     setMaxHeard(null)
   }, [stopTone])
 
-  // Format frequency for display
   const formatFrequency = (freq) => {
     if (freq >= 1000) {
       return (freq / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
     }
     return freq.toString()
   }
+
+  // Calculate sweep progress percentage
+  const sweepProgress = (() => {
+    const logMin = Math.log10(MIN_FREQ)
+    const logMax = Math.log10(MAX_FREQ)
+    const logCurrent = Math.log10(frequency)
+    return ((logCurrent - logMin) / (logMax - logMin)) * 100
+  })()
 
   return (
     <div className="app">
@@ -141,6 +160,9 @@ function App() {
             <span className="freq-label low">20 Hz</span>
             <span className="freq-label high">20 kHz</span>
           </div>
+
+          {/* Volume Control */}
+          <VolumeControl volume={volume} onVolumeChange={setVolume} />
         </div>
 
         {/* Sweep Controls - Primary Action */}
@@ -148,6 +170,8 @@ function App() {
           isSweeping={isSweeping}
           isPlaying={isPlaying}
           sweepSpeed={sweepSpeed}
+          sweepProgress={sweepProgress}
+          currentFrequency={frequency}
           onSpeedChange={setSweepSpeed}
           onStartSweep={startSweep}
           onStopSweep={stopSweep}

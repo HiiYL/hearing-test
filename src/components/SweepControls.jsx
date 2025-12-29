@@ -2,12 +2,21 @@ function SweepControls({
     isSweeping,
     isPlaying,
     sweepSpeed,
+    sweepProgress,
+    currentFrequency,
     onSpeedChange,
     onStartSweep,
     onStopSweep,
     onMarkHeard,
     onReset
 }) {
+    const formatFreq = (freq) => {
+        if (freq >= 1000) {
+            return (freq / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
+        }
+        return freq + ''
+    }
+
     return (
         <div className="sweep-controls" data-sweeping={isSweeping}>
             <div className="sweep-header">
@@ -20,6 +29,25 @@ function SweepControls({
                         : 'Frequency sweeps from bass to treble — mark when you can\'t hear it anymore'}
                 </p>
             </div>
+
+            {/* Progress bar during sweep */}
+            {isSweeping && (
+                <div className="sweep-progress-container">
+                    <div className="sweep-progress-bar">
+                        <div
+                            className="sweep-progress-fill"
+                            style={{ width: `${sweepProgress}%` }}
+                        />
+                        <div
+                            className="sweep-progress-indicator"
+                            style={{ left: `${sweepProgress}%` }}
+                        />
+                    </div>
+                    <div className="sweep-freq-display">
+                        <span className="sweep-current-freq">{formatFreq(currentFrequency)} Hz</span>
+                    </div>
+                </div>
+            )}
 
             <div className="sweep-actions">
                 {!isSweeping ? (
@@ -73,7 +101,7 @@ function SweepControls({
             {isSweeping && (
                 <div className="sweep-tip">
                     <span>💡</span>
-                    <span>The frequency increases — click when the tone disappears!</span>
+                    <span>Press <kbd>Space</kbd> or click the button when the tone disappears!</span>
                 </div>
             )}
         </div>
